@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Réception commande #{{ commande.id_commande }} — FASHION MAROC{% endblock %}
+
+{% block content %}
+<nav aria-label="fil d'Ariane">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item">
+            <a href="{{ url_for('livraisons.liste') }}">Livraisons</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">
+            Commande #{{ commande.id_commande }}
+        </li>
+    </ol>
+</nav>
+
+<h1 class="mb-3">Fiche de réception</h1>
+
+<div class="card mb-4 shadow-sm">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-4">
+                <p class="text-muted small mb-1">Fournisseur</p>
+                <p class="fw-semibold mb-0">
+                    {{ commande.fournisseur.nom if commande.fournisseur else '—' }}
+                </p>
+            </div>
+            <div class="col-md-4">
+                <p class="text-muted small mb-1">Date de commande</p>
+                <p class="fw-semibold mb-0">{{ commande.date_commande.strftime('%d/%m/%Y') }}</p>
+            </div>
+            <div class="col-md-4">
+                <p class="text-muted small mb-1">Statut actuel</p>
+                {% set s = commande.statut.value %}
+                {% if s == 'LIVREE' %}
+                    <span class="badge bg-success">LIVREE</span>
+                {% elif s == 'EN_COURS' %}
+                    <span class="badge bg-warning text-dark">EN COURS</span>
+                {% elif s == 'EN_ATTENTE' %}
+                    <span class="badge bg-secondary">EN ATTENTE</span>
+                {% else %}
+                    <span class="badge bg-light text-dark">{{ s }}</span>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<form method="post" action="{{ url_for('livraisons.receptionner', id_commande=commande.id_commande) }}">
+    <h2 class="h5 mb-3">Lignes de commande</h2>
+    <div class="table-responsive">
+        <table class="table table-striped align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>Référence</th>
+                    <th>Libellé</th>
+                    <th class="text-end">Qté commandée</th>
+                    <th class="text-end">Qté déjà reçue</th>
+                    <th class="text-end" style="min-width: 140px;">Qté reçue aujourd'hui</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for ligne in commande.lignes %}
+                {% set reste = ligne.quantite_commandee - ligne.quantite_recue %}
+                <tr>
+                    <td><code>{{ ligne.produit.reference if ligne.produit else '—' }}</code></td>
+                    <td>{{ ligne.produit.libelle if ligne.produit else '—' }}</td>
+                    <td class="text-end">{{ ligne.quantite_commandee }}</td>
+                    <td class="text-end">{{ ligne.quantite_recue }}</td>
+                    <td class="text-end">
+                        {% if reste > 0 %}
+                        <input type="number"
+                               class="form-control form-control-sm text-end d-inline-block"
+                               name="quantite_recue_{{ ligne.id_ligne }}"
+                               value="0"
+                               min="0"
+                               max="{{ reste }}"
+                               style="width: 100px;"
+                               aria-label="Quantité reçue pour {{ ligne.produit.reference if ligne.produit else ligne.id_ligne }}">
+                        <small class="text-muted d-block">max. {{ reste }}</small>
+                        {% else %}
+                        <span class="badge bg-success">Complet</span>
+                        <input type="hidden" name="quantite_recue_{{ ligne.id_ligne }}" value="0">
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button type="submit" class="btn btn-success">
+            Enregistrer la réception
+        </button>
+        <a href="{{ url_for('livraisons.liste') }}" class="btn btn-outline-secondary">
+            Annuler
+        </a>
+    </div>
+</form>
+{% endblock %}

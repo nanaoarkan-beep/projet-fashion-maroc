@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+
+{% block title %}Tableau de bord — FASHION MAROC{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">Tableau de bord</h1>
+
+{# ——— Indicateurs clés ——— #}
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-3">
+        <div class="card h-100 border-0 shadow-sm">
+            <div class="card-body">
+                <p class="text-muted small mb-1">Produits catalogue</p>
+                <p class="display-6 fw-bold mb-0">{{ nb_produits }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-3">
+        <div class="card h-100 border-0 shadow-sm border-start border-danger border-4">
+            <div class="card-body">
+                <p class="text-muted small mb-1">Alertes de rupture</p>
+                <p class="display-6 fw-bold text-danger mb-0">{{ nb_alertes }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-3">
+        <div class="card h-100 border-0 shadow-sm border-start border-warning border-4">
+            <div class="card-body">
+                <p class="text-muted small mb-1">Commandes en cours</p>
+                <p class="display-6 fw-bold text-warning mb-0">{{ nb_commandes_en_cours }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-3">
+        <div class="card h-100 border-0 shadow-sm border-start border-success border-4">
+            <div class="card-body">
+                <p class="text-muted small mb-1">Valeur totale du stock</p>
+                <p class="display-6 fw-bold text-success mb-0">
+                    {{ "%.2f"|format(valeur_totale_stock|float) }}&nbsp;DH
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# ——— Graphique : valeur du stock par catégorie (Partie 5) ——— #}
+<section class="mb-5">
+    <div class="card border-0 shadow-sm">
+        <div class="card-body">
+            <h2 class="h4 mb-1">Répartition de la valeur du stock par catégorie</h2>
+            <p class="text-muted small mb-4">
+                Somme <code>quantite_disponible × prix_vente</code> par catégorie (données en temps réel).
+            </p>
+            <div class="row align-items-center">
+                <div class="col-12 col-lg-6 mx-auto">
+                    <div class="chart-container">
+                        <canvas id="stockChart" aria-label="Graphique valeur stock par catégorie"></canvas>
+                    </div>
+                </div>
+            </div>
+            <p id="stockChartError" class="text-danger small mt-3 mb-0 d-none" role="alert"></p>
+        </div>
+    </div>
+</section>
+
+{# ——— Alertes de rupture ——— #}
+<section class="mb-5">
+    <h2 class="h4 mb-3">Alertes de rupture de stock</h2>
+    {% if produits_alerte %}
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>Référence</th>
+                    <th>Libellé</th>
+                    <th>Catégorie</th>
+                    <th class="text-end">Qté dispo</th>
+                    <th class="text-end">Seuil</th>
+                    <th>Rayon</th>
+                    <th class="text-center">Statut</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for produit in produits_alerte %}
+                {% if produit.stock and produit.stock.est_en_alerte %}
+                <tr>
+                    <td><code>{{ produit.reference }}</code></td>
+                    <td>{{ produit.libelle }}</td>
+                    <td>{{ produit.categorie.libelle_categorie if produit.categorie else '—' }}</td>
+                    <td class="text-end">{{ produit.stock.quantite_disponible }}</td>
+                    <td class="text-end">{{ produit.stock.seuil_minimum }}</td>
+                    <td>{{ produit.stock.emplacement_rayon or '—' }}</td>
+                    <td class="text-center">
+                        <span class="badge bg-danger">ALERTE</span>
+                    </td>
+                </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="alert alert-success mb-0" role="alert">
+        Aucune alerte de rupture — tous les stocks sont au-dessus du seuil minimum.
+    </div>
+    {% endif %}
+</section>
+
+{# ——— Commandes en cours ——— #}
+<section>
+    <h2 class="h4 mb-3">Commandes fournisseur en cours</h2>
+    {% if commandes_en_cours %}
+    <div class="table-responsive">
+        <table class="table table-striped table-hover align-middle">
+            <thead class="table-dark">
+                <tr>
+                    <th>N° commande</th>
+                    <th>Fournisseur</th>
+                    <th>Date</th>
+                    <th>Date livr. prévue</th>
+                    <th class="text-center">Statut</th>
+                    <th class="text-end">Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for commande in commandes_en_cours %}
+                <tr>
+                    <td>
+                        <a href="{{ url_for('livraisons.detail', id_commande=commande.id_commande) }}"
+                           class="fw-semibold text-decoration-none">
+                            #{{ commande.id_commande }}
+                        </a>
+                    </td>
+                    <td>{{ commande.fournisseur.nom if commande.fournisseur else '—' }}</td>
+                    <td>{{ commande.date_commande.strftime('%d/%m/%Y') }}</td>
+                    <td>
+                        {% if commande.date_livraison_prev %}
+                            {{ commande.date_livraison_prev.strftime('%d/%m/%Y') }}
+                        {% else %}
+                            <span class="text-muted">—</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <span class="badge bg-warning text-dark">EN COURS</span>
+                    </td>
+                    <td class="text-end">
+                        <a href="{{ url_for('livraisons.detail', id_commande=commande.id_commande) }}"
+                           class="btn btn-sm btn-outline-primary">
+                            Détail livraison
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="alert alert-info mb-0" role="alert">
+        Aucune commande fournisseur en cours pour le moment.
+    </div>
+    {% endif %}
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+    const canvas = document.getElementById("stockChart");
+    const errorEl = document.getElementById("stockChartError");
+    if (!canvas) return;
+
+    const palette = [
+        "#1a1a2e", "#e94560", "#0f3460", "#533483",
+        "#16a085", "#f39c12", "#2ecc71", "#3498db"
+    ];
+
+    fetch("{{ url_for('dashboard.api_stock_par_categorie') }}")
+        .then(function (response) {
+            if (!response.ok) throw new Error("Erreur HTTP " + response.status);
+            return response.json();
+        })
+        .then(function (data) {
+            if (!data.labels || !data.labels.length) {
+                errorEl.textContent = "Aucune donnée de stock disponible pour le graphique.";
+                errorEl.classList.remove("d-none");
+                return;
+            }
+            new Chart(canvas, {
+                type: "pie",
+                data: {
+                    labels: data.labels,
+                    datasets: [{
+                        label: "Valeur stock (" + (data.unite || "DH") + ")",
+                        data: data.values,
+                        backgroundColor: palette.slice(0, data.labels.length),
+                        borderColor: "#fff",
+                        borderWidth: 2
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: true,
+                    plugins: {
+                        legend: { position: "bottom" },
+                        tooltip: {
+                            callbacks: {
+                                label: function (ctx) {
+                                    const v = ctx.parsed || 0;
+                                    return ctx.label + " : " + v.toLocaleString("fr-FR", {
+                                        minimumFractionDigits: 2,
+                                        maximumFractionDigits: 2
+                                    }) + " " + (data.unite || "DH");
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        })
+        .catch(function (err) {
+            errorEl.textContent = "Impossible de charger le graphique : " + err.message;
+            errorEl.classList.remove("d-none");
+            console.error("[stockChart]", err);
+        });
+})();
+</script>
+{% endblock %}
